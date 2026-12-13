@@ -1,4 +1,4 @@
-from contextlib import asynccontextmanager      #noqa
+from contextlib import asynccontextmanager  # noqa
 from collections.abc import AsyncIterator
 
 import httpx
@@ -6,7 +6,8 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from teamdesk.core.config import get_settings
-from teamdesk.api import api_router 
+from teamdesk.api import api_router
+from teamdesk.core.errors import AppError, app_error_handler  
 
 
 @asynccontextmanager
@@ -28,6 +29,8 @@ def create_app() -> FastAPI:
         redoc_url=None,
         openapi_url=None if settings.is_production else "/openapi.json",
     )
+    app.add_exception_handler(AppError, app_error_handler)
+
     app.add_middleware(
         CORSMiddleware,
         allow_origins=settings.cors_origins,
