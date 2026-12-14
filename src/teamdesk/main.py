@@ -7,13 +7,17 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from teamdesk.core.config import get_settings
 from teamdesk.api import api_router
-from teamdesk.core.errors import AppError, app_error_handler  
+from teamdesk.core.errors import AppError, app_error_handler
 
 
 @asynccontextmanager
 async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     # startup: create shared resources ONCE
-    app.state.http = httpx.AsyncClient(timeout=httpx.Timeout(10.0))
+    app.state.http = httpx.AsyncClient(
+        timeout=httpx.Timeout(10.0, connect=3.0),
+        limits=httpx.Limits(max_connections=100, max_keepalive_connections=20),
+    )
+
     yield
     # shutdown: release them cleanly
     await app.state.http.aclose()
