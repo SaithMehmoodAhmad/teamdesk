@@ -49,10 +49,9 @@ class TaskOut(BaseModel):
 
     @computed_field
     @property
-    def overdue(self) -> bool:
-        return bool(
-            self.due and not self.done and self.due < datetime.now(timezone.utc)
-        )
+    def is_overdue(self) -> bool:
+        return bool(self.due and not self.done and self.due < datetime.now(timezone.utc))
+
 
 
 T = TypeVar("T")        #type:ignore    
