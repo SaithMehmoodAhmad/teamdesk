@@ -17,7 +17,7 @@ class Settings(BaseSettings):
     environment: Literal["local", "test", "staging", "production"] = "local"
     debug: bool = False
 
-    database_url: str = "postgresql+asyncpg://teamdesk:teamdesk@localhost:5432/teamdesk"
+    database_url: str
     redis_url: str = "redis://localhost:6379/0"
 
     jwt_secret: SecretStr = SecretStr("dev-only-change-me")
