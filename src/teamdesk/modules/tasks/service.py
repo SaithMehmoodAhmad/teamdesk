@@ -1,10 +1,14 @@
-# modules/tasks/service.py   (business rules, no HTTP)
-from fastapi.params import Depends
 
-from src.teamdesk.core.errors import BusinessRuleError, NotFoundError
-from src.teamdesk.modules.tasks.repo import TaskRepository  # noqa
-from teamdesk.db.session import get_session
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from teamdesk.core.errors import NotFoundError, BusinessRuleError
+from teamdesk.modules.tasks.models import Task,ProjectRepository
+from teamdesk.modules.tasks.repo import TaskRepository
 from teamdesk.modules.tasks.schemas import TaskCreate
+
+from teamdesk.modules.projects.models import Project
+
+
 
 class TaskService:
     def __init__(self, session: AsyncSession) -> None:
@@ -12,37 +16,67 @@ class TaskService:
         self.repo = TaskRepository(session)
 
     async def create(self, org_id: int, data: TaskCreate) -> Task:
-        task = Task(org_id=org_id, **data.model_dump())
+        task = Task(
+            org_id=org_id,
+            **data.model_dump(),
+        )
+
         self.repo.add(task)
-        await self.session.commit()       # explicit: one place decides when to commit
+        await self.session.commit()
+        await self.session.refresh(task)
+
         return task
 
     async def get(self, org_id: int, task_id: int) -> Task:
         task = await self.repo.get(org_id, task_id)
+
         if task is None:
             raise NotFoundError("Task not found")
+
+        return task
+
+    async def update(
+        self,
+        org_id: int,
+        task_id: int,
+        changes: dict,
+    ) -> Task:
+        task = await self.repo.get(org_id, task_id)
+
+        if task is None:
+            raise NotFoundError("Task not found")
+
+        allowed_fields = {"title", "description", "status"}
+
+        for field, value in changes.items():
+            if field not in allowed_fields:
+                raise ValueError(f"Cannot update field: {field}")
+
+            if value is None:
+                raise ValueError(f"{field} cannot be null")
+
+            setattr(task, field, value)
+
+        await self.session.commit()
+        await self.session.refresh(task)
+
         return task
 
 
+class ProjectService:
+    def __init__(self, session):
+        self.session = session
+        self.repo = ProjectRepository(session)
 
-async def update(self, task_id: int, changes: dict):
-    task = await self.repo.get_by_id(task_id)
+    async def create(self, org_id, data):
+        if await self.repo.count(org_id) >= 50:
+            raise BusinessRuleError(
+                "Project limit (50) reached for this organization"
+            )
 
-    if task is None:
-        raise NotFoundError("Task not found")
+        project = Project(org_id=org_id, name=data.name)
 
-    for field, value in changes.items():
-        if value is None:
-            raise ValueError(f"{field} cannot be null")
+        self.repo.add(project)
+        await self.session.commit()
 
-        setattr(task, field, value)
-
-    return task
-
-
-
-# dependency wiring
-SessionDep = Annotated[AsyncSession, Depends(get_session)]
-
-def get_task_service(session: SessionDep) -> TaskService:
-    return TaskService(session)
+        return project  
